@@ -1,0 +1,7 @@
+com/minipay/payments/service/FeeCalculationServiceTest.class
+com/minipay/auth/util/JwtUtilTest.class
+com/minipay/auth/AuthControllerTest.class
+com/minipay/merchants/service/MerchantServiceTest.class
+com/minipay/merchants/MerchantControllerTest.class
+com/minipay/webhooks/util/HmacSignatureUtilTest.class
+com/minipay/merchants/api/dto/CreateMerchantRequestTest.class

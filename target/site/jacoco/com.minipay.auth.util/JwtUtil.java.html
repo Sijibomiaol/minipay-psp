@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>JwtUtil.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">minipay-psp</a> &gt; <a href="index.source.html" class="el_package">com.minipay.auth.util</a> &gt; <span class="el_source">JwtUtil.java</span></div><h1>JwtUtil.java</h1><pre class="source lang-java linenums">package com.minipay.auth.util;
+
+import io.jsonwebtoken.*;
+import io.jsonwebtoken.security.Keys;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.stereotype.Component;
+
+import javax.crypto.SecretKey;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.function.Function;
+
+@Component
+<span class="fc" id="L17">@Slf4j</span>
+<span class="fc" id="L18">public class JwtUtil {</span>
+    
+    @Value(&quot;${minipay.jwt.secret}&quot;)
+    private String secret;
+    
+    @Value(&quot;${minipay.jwt.access-token-ttl:1800000}&quot;) // 30 minutes default
+    private Long expiration;
+    
+    @Value(&quot;${minipay.jwt.refresh-token-ttl:86400000}&quot;) // 24 hours default
+    private Long refreshExpiration;
+    
+    private SecretKey getSigningKey() {
+<span class="fc" id="L30">        return Keys.hmacShaKeyFor(secret.getBytes());</span>
+    }
+    
+    public String extractUsername(String token) {
+<span class="fc" id="L34">        return extractClaim(token, Claims::getSubject);</span>
+    }
+    
+    public Date extractExpiration(String token) {
+<span class="fc" id="L38">        return extractClaim(token, Claims::getExpiration);</span>
+    }
+    
+    public &lt;T&gt; T extractClaim(String token, Function&lt;Claims, T&gt; claimsResolver) {
+<span class="fc" id="L42">        final Claims claims = extractAllClaims(token);</span>
+<span class="fc" id="L43">        return claimsResolver.apply(claims);</span>
+    }
+    
+    private Claims extractAllClaims(String token) {
+<span class="fc" id="L47">        return Jwts.parserBuilder()</span>
+<span class="fc" id="L48">                .setSigningKey(getSigningKey())</span>
+<span class="fc" id="L49">                .build()</span>
+<span class="fc" id="L50">                .parseClaimsJws(token)</span>
+<span class="fc" id="L51">                .getBody();</span>
+    }
+    
+    private Boolean isTokenExpired(String token) {
+<span class="fc" id="L55">        return extractExpiration(token).before(new Date());</span>
+    }
+    
+    public String generateToken(UserDetails userDetails) {
+<span class="fc" id="L59">        Map&lt;String, Object&gt; claims = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L60">        return createToken(claims, userDetails.getUsername(), expiration);</span>
+    }
+    
+    public String generateToken(UserDetails userDetails, Long userId) {
+<span class="nc" id="L64">        Map&lt;String, Object&gt; claims = new HashMap&lt;&gt;();</span>
+<span class="nc bnc" id="L65" title="All 2 branches missed.">        if (userId != null) {</span>
+<span class="nc" id="L66">            claims.put(&quot;userId&quot;, userId);</span>
+        }
+<span class="nc" id="L68">        return createToken(claims, userDetails.getUsername(), expiration);</span>
+    }
+    
+    public String generateRefreshToken(UserDetails userDetails) {
+<span class="fc" id="L72">        Map&lt;String, Object&gt; claims = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L73">        claims.put(&quot;type&quot;, &quot;refresh&quot;);</span>
+<span class="fc" id="L74">        return createToken(claims, userDetails.getUsername(), refreshExpiration);</span>
+    }
+    
+    public String generateRefreshToken(UserDetails userDetails, Long userId) {
+<span class="nc" id="L78">        Map&lt;String, Object&gt; claims = new HashMap&lt;&gt;();</span>
+<span class="nc" id="L79">        claims.put(&quot;type&quot;, &quot;refresh&quot;);</span>
+<span class="nc bnc" id="L80" title="All 2 branches missed.">        if (userId != null) {</span>
+<span class="nc" id="L81">            claims.put(&quot;userId&quot;, userId);</span>
+        }
+<span class="nc" id="L83">        return createToken(claims, userDetails.getUsername(), refreshExpiration);</span>
+    }
+    
+    private String createToken(Map&lt;String, Object&gt; claims, String subject, Long expiration) {
+<span class="fc" id="L87">        return Jwts.builder()</span>
+<span class="fc" id="L88">                .setClaims(claims)</span>
+<span class="fc" id="L89">                .setSubject(subject)</span>
+<span class="fc" id="L90">                .setIssuedAt(new Date(System.currentTimeMillis()))</span>
+<span class="fc" id="L91">                .setExpiration(new Date(System.currentTimeMillis() + expiration))</span>
+<span class="fc" id="L92">                .signWith(getSigningKey(), SignatureAlgorithm.HS256)</span>
+<span class="fc" id="L93">                .compact();</span>
+    }
+    
+    public Boolean validateToken(String token, UserDetails userDetails) {
+        try {
+<span class="fc" id="L98">            final String username = extractUsername(token);</span>
+<span class="pc bpc" id="L99" title="1 of 4 branches missed.">            return (username.equals(userDetails.getUsername()) &amp;&amp; !isTokenExpired(token));</span>
+<span class="fc" id="L100">        } catch (Exception e) {</span>
+<span class="fc" id="L101">            log.error(&quot;JWT token validation failed: {}&quot;, e.getMessage());</span>
+<span class="fc" id="L102">            return false;</span>
+        }
+    }
+    
+    public Boolean validateToken(String token) {
+        try {
+<span class="fc" id="L108">            Jwts.parserBuilder()</span>
+<span class="fc" id="L109">                    .setSigningKey(getSigningKey())</span>
+<span class="fc" id="L110">                    .build()</span>
+<span class="fc" id="L111">                    .parseClaimsJws(token);</span>
+<span class="fc" id="L112">            return true;</span>
+<span class="fc" id="L113">        } catch (JwtException | IllegalArgumentException e) {</span>
+<span class="fc" id="L114">            log.error(&quot;JWT token validation failed: {}&quot;, e.getMessage());</span>
+<span class="fc" id="L115">            return false;</span>
+        }
+    }
+    
+    public String getTokenType(String token) {
+<span class="fc" id="L120">        Claims claims = extractAllClaims(token);</span>
+<span class="fc" id="L121">        return claims.get(&quot;type&quot;, String.class);</span>
+    }
+    
+    public Long extractUserId(String token) {
+<span class="nc" id="L125">        Claims claims = extractAllClaims(token);</span>
+<span class="nc" id="L126">        return claims.get(&quot;userId&quot;, Long.class);</span>
+    }
+    
+    public String extractMerchantId(String token) {
+<span class="nc" id="L130">        Claims claims = extractAllClaims(token);</span>
+<span class="nc" id="L131">        return claims.get(&quot;merchantId&quot;, String.class);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.11.202310140853</span></div></body></html>

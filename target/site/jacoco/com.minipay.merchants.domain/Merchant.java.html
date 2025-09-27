@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Merchant.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">minipay-psp</a> &gt; <a href="index.source.html" class="el_package">com.minipay.merchants.domain</a> &gt; <span class="el_source">Merchant.java</span></div><h1>Merchant.java</h1><pre class="source lang-java linenums">package com.minipay.merchants.domain;
+
+import jakarta.persistence.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import org.springframework.data.annotation.CreatedDate;
+import org.springframework.data.annotation.LastModifiedDate;
+import org.springframework.data.jpa.domain.support.AuditingEntityListener;
+
+import java.time.LocalDateTime;
+
+@Entity
+@Table(name = &quot;merchants&quot;)
+<span class="nc bnc" id="L16" title="All 102 branches missed.">@Data</span>
+<span class="pc" id="L17">@Builder</span>
+<span class="fc" id="L18">@NoArgsConstructor</span>
+<span class="fc" id="L19">@AllArgsConstructor</span>
+@EntityListeners(AuditingEntityListener.class)
+public class Merchant {
+    
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+<span class="fc" id="L25">    private Long id;</span>
+    
+    @Column(unique = true, nullable = false)
+<span class="fc" id="L28">    private String merchantId;</span>
+    
+    @Column(name = &quot;user_id&quot;, nullable = false)
+<span class="fc" id="L31">    private Long userId;</span>
+    
+    @Column(nullable = false)
+<span class="fc" id="L34">    private String name;</span>
+    
+    @Column(nullable = false)
+<span class="fc" id="L37">    private String email;</span>
+    
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+<span class="fc" id="L41">    private MerchantStatus status;</span>
+    
+    @Column(name = &quot;settlement_account&quot;)
+<span class="fc" id="L44">    private String settlementAccount;</span>
+    
+    @Column(name = &quot;settlement_bank&quot;)
+<span class="fc" id="L47">    private String settlementBank;</span>
+    
+    @Column(name = &quot;callback_url&quot;)
+<span class="fc" id="L50">    private String callbackUrl;</span>
+    
+    @Column(name = &quot;webhook_secret&quot;)
+<span class="nc" id="L53">    private String webhookSecret;</span>
+    
+    @CreatedDate
+    @Column(name = &quot;created_at&quot;, nullable = false, updatable = false)
+<span class="fc" id="L57">    private LocalDateTime createdAt;</span>
+    
+    @LastModifiedDate
+    @Column(name = &quot;updated_at&quot;)
+<span class="fc" id="L61">    private LocalDateTime updatedAt;</span>
+    
+<span class="fc" id="L63">    public enum MerchantStatus {</span>
+<span class="fc" id="L64">        ACTIVE, SUSPENDED</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.11.202310140853</span></div></body></html>

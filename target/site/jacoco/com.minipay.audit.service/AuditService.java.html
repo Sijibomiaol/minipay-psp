@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AuditService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">minipay-psp</a> &gt; <a href="index.source.html" class="el_package">com.minipay.audit.service</a> &gt; <span class="el_source">AuditService.java</span></div><h1>AuditService.java</h1><pre class="source lang-java linenums">package com.minipay.audit.service;
+
+import com.minipay.audit.domain.AuditLog;
+import com.minipay.audit.repo.AuditLogRepository;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+
+import java.time.LocalDateTime;
+import java.util.Map;
+
+@Service
+<span class="fc" id="L17">@RequiredArgsConstructor</span>
+<span class="fc" id="L18">@Slf4j</span>
+public class AuditService {
+    
+    private final AuditLogRepository auditLogRepository;
+    private final ObjectMapper objectMapper;
+    
+    public void logAction(String entityType, String entityId, AuditLog.ActionType action,
+                         Long userId, String username, Object oldValues, Object newValues,
+                         String ipAddress, String userAgent) {
+        try {
+<span class="nc" id="L28">            AuditLog auditLog = AuditLog.builder()</span>
+<span class="nc" id="L29">                    .entityType(entityType)</span>
+<span class="nc" id="L30">                    .entityId(entityId)</span>
+<span class="nc" id="L31">                    .action(action)</span>
+<span class="nc" id="L32">                    .userId(userId)</span>
+<span class="nc" id="L33">                    .username(username)</span>
+<span class="nc" id="L34">                    .oldValues(serializeValues(oldValues))</span>
+<span class="nc" id="L35">                    .newValues(serializeValues(newValues))</span>
+<span class="nc" id="L36">                    .ipAddress(ipAddress)</span>
+<span class="nc" id="L37">                    .userAgent(userAgent)</span>
+<span class="nc" id="L38">                    .build();</span>
+            
+<span class="nc" id="L40">            auditLogRepository.save(auditLog);</span>
+<span class="nc" id="L41">            log.debug(&quot;Audit log created for {} {} on {}&quot;, action, entityType, entityId);</span>
+            
+<span class="nc" id="L43">        } catch (Exception e) {</span>
+<span class="nc" id="L44">            log.error(&quot;Failed to create audit log for {} {} on {}: {}&quot;, </span>
+<span class="nc" id="L45">                     action, entityType, entityId, e.getMessage());</span>
+<span class="nc" id="L46">        }</span>
+<span class="nc" id="L47">    }</span>
+    
+    public void logAction(String entityType, String entityId, AuditLog.ActionType action,
+                         Long userId, String username) {
+<span class="nc" id="L51">        logAction(entityType, entityId, action, userId, username, null, null, null, null);</span>
+<span class="nc" id="L52">    }</span>
+    
+    public Page&lt;AuditLog&gt; getAuditLogs(String entityType, String entityId, Pageable pageable) {
+<span class="nc" id="L55">        return auditLogRepository.findByEntityTypeAndEntityId(entityType, entityId, pageable);</span>
+    }
+    
+    public Page&lt;AuditLog&gt; getAuditLogsByUser(Long userId, Pageable pageable) {
+<span class="nc" id="L59">        return auditLogRepository.findByUserId(userId, pageable);</span>
+    }
+    
+    public Page&lt;AuditLog&gt; getAuditLogsByUsername(String username, Pageable pageable) {
+<span class="nc" id="L63">        return auditLogRepository.findByUsername(username, pageable);</span>
+    }
+    
+    public Page&lt;AuditLog&gt; getAuditLogs(String entityType, AuditLog.ActionType action,
+                                      LocalDateTime startDate, LocalDateTime endDate,
+                                      Pageable pageable) {
+<span class="nc" id="L69">        return auditLogRepository.findByFilters(entityType, action, startDate, endDate, pageable);</span>
+    }
+    
+    private String serializeValues(Object values) {
+<span class="nc bnc" id="L73" title="All 2 branches missed.">        if (values == null) {</span>
+<span class="nc" id="L74">            return null;</span>
+        }
+        
+        try {
+<span class="nc bnc" id="L78" title="All 2 branches missed.">            if (values instanceof Map) {</span>
+<span class="nc" id="L79">                return objectMapper.writeValueAsString(values);</span>
+            } else {
+<span class="nc" id="L81">                return objectMapper.writeValueAsString(values);</span>
+            }
+<span class="nc" id="L83">        } catch (JsonProcessingException e) {</span>
+<span class="nc" id="L84">            log.warn(&quot;Failed to serialize values for audit log: {}&quot;, e.getMessage());</span>
+<span class="nc" id="L85">            return values.toString();</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.11.202310140853</span></div></body></html>

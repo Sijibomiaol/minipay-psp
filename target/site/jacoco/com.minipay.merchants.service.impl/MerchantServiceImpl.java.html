@@ -1,0 +1,198 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>MerchantServiceImpl.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">minipay-psp</a> &gt; <a href="index.source.html" class="el_package">com.minipay.merchants.service.impl</a> &gt; <span class="el_source">MerchantServiceImpl.java</span></div><h1>MerchantServiceImpl.java</h1><pre class="source lang-java linenums">package com.minipay.merchants.service.impl;
+
+import com.minipay.merchants.api.dto.CreateMerchantRequest;
+import com.minipay.merchants.api.dto.MerchantListResponse;
+import com.minipay.merchants.api.dto.MerchantResponse;
+import com.minipay.merchants.api.dto.UpdateMerchantRequest;
+import com.minipay.merchants.domain.Merchant;
+import com.minipay.merchants.repo.MerchantRepository;
+import com.minipay.merchants.service.MerchantService;
+import com.minipay.auth.domain.Role;
+import com.minipay.auth.domain.User;
+import com.minipay.auth.repository.RoleRepository;
+import com.minipay.auth.repository.UserRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+
+@Service
+<span class="fc" id="L26">@RequiredArgsConstructor</span>
+public class MerchantServiceImpl implements MerchantService {
+    
+    private final MerchantRepository merchantRepository;
+    private final UserRepository userRepository;
+    private final RoleRepository roleRepository;
+    private final PasswordEncoder passwordEncoder;
+    
+    @Override
+    @Transactional
+    public MerchantResponse createMerchant(CreateMerchantRequest request) {
+
+<span class="fc bfc" id="L38" title="All 2 branches covered.">        if (merchantRepository.existsByEmail(request.getEmail())) {</span>
+<span class="fc" id="L39">            throw new RuntimeException(&quot;Email already exists: &quot; + request.getEmail());</span>
+        }
+        
+
+<span class="fc" id="L43">        String merchantId = generateUniqueMerchantId();</span>
+        
+
+<span class="fc" id="L46">        String webhookSecret = request.getWebhookSecret();</span>
+<span class="pc bpc" id="L47" title="3 of 4 branches missed.">        if (webhookSecret == null || webhookSecret.trim().isEmpty()) {</span>
+<span class="fc" id="L48">            webhookSecret = UUID.randomUUID().toString();</span>
+        }
+        
+
+<span class="fc" id="L52">        User user = createMerchantUser(request);</span>
+        
+<span class="fc" id="L54">        Merchant merchant = Merchant.builder()</span>
+<span class="fc" id="L55">                .merchantId(merchantId)</span>
+<span class="fc" id="L56">                .userId(user.getId())  // Link to user</span>
+<span class="fc" id="L57">                .name(request.getName())</span>
+<span class="fc" id="L58">                .email(request.getEmail())</span>
+<span class="fc" id="L59">                .status(Merchant.MerchantStatus.ACTIVE)</span>
+<span class="fc" id="L60">                .settlementAccount(request.getSettlementAccount())</span>
+<span class="fc" id="L61">                .settlementBank(request.getSettlementBank())</span>
+<span class="fc" id="L62">                .callbackUrl(request.getCallbackUrl())</span>
+<span class="fc" id="L63">                .webhookSecret(webhookSecret)</span>
+<span class="fc" id="L64">                .build();</span>
+        
+<span class="fc" id="L66">        merchant = merchantRepository.save(merchant);</span>
+        
+<span class="fc" id="L68">        return MerchantResponse.fromEntity(merchant);</span>
+    }
+    
+    @Override
+    public MerchantResponse getMerchant(String merchantId) {
+<span class="nc" id="L73">        Merchant merchant = merchantRepository.findByMerchantId(merchantId)</span>
+<span class="nc" id="L74">                .orElseThrow(() -&gt; new RuntimeException(&quot;Merchant not found: &quot; + merchantId));</span>
+<span class="nc" id="L75">        return MerchantResponse.fromEntity(merchant);</span>
+    }
+    
+    @Override
+    @Transactional
+    public MerchantResponse updateMerchant(String merchantId, UpdateMerchantRequest request) {
+<span class="nc" id="L81">        Merchant merchant = merchantRepository.findByMerchantId(merchantId)</span>
+<span class="nc" id="L82">                .orElseThrow(() -&gt; new RuntimeException(&quot;Merchant not found: &quot; + merchantId));</span>
+        
+
+<span class="nc bnc" id="L85" title="All 4 branches missed.">        if (request.getEmail() != null &amp;&amp; !request.getEmail().equals(merchant.getEmail())) {</span>
+<span class="nc bnc" id="L86" title="All 2 branches missed.">            if (merchantRepository.existsByEmail(request.getEmail())) {</span>
+<span class="nc" id="L87">                throw new RuntimeException(&quot;Email already exists: &quot; + request.getEmail());</span>
+            }
+        }
+        
+
+<span class="nc bnc" id="L92" title="All 2 branches missed.">        if (request.getName() != null) {</span>
+<span class="nc" id="L93">            merchant.setName(request.getName());</span>
+        }
+<span class="nc bnc" id="L95" title="All 2 branches missed.">        if (request.getEmail() != null) {</span>
+<span class="nc" id="L96">            merchant.setEmail(request.getEmail());</span>
+        }
+<span class="nc bnc" id="L98" title="All 2 branches missed.">        if (request.getSettlementAccount() != null) {</span>
+<span class="nc" id="L99">            merchant.setSettlementAccount(request.getSettlementAccount());</span>
+        }
+<span class="nc bnc" id="L101" title="All 2 branches missed.">        if (request.getSettlementBank() != null) {</span>
+<span class="nc" id="L102">            merchant.setSettlementBank(request.getSettlementBank());</span>
+        }
+<span class="nc bnc" id="L104" title="All 2 branches missed.">        if (request.getCallbackUrl() != null) {</span>
+<span class="nc" id="L105">            merchant.setCallbackUrl(request.getCallbackUrl());</span>
+        }
+<span class="nc bnc" id="L107" title="All 2 branches missed.">        if (request.getWebhookSecret() != null) {</span>
+<span class="nc" id="L108">            merchant.setWebhookSecret(request.getWebhookSecret());</span>
+        }
+        
+<span class="nc" id="L111">        merchant = merchantRepository.save(merchant);</span>
+<span class="nc" id="L112">        return MerchantResponse.fromEntity(merchant);</span>
+    }
+    
+    @Override
+    public MerchantListResponse getMerchants(String name, String email, String status, Pageable pageable) {
+<span class="nc" id="L117">        Merchant.MerchantStatus statusEnum = null;</span>
+<span class="nc bnc" id="L118" title="All 4 branches missed.">        if (status != null &amp;&amp; !status.trim().isEmpty()) {</span>
+            try {
+<span class="nc" id="L120">                statusEnum = Merchant.MerchantStatus.valueOf(status.toUpperCase());</span>
+<span class="nc" id="L121">            } catch (IllegalArgumentException e) {</span>
+<span class="nc" id="L122">                throw new RuntimeException(&quot;Invalid status: &quot; + status);</span>
+<span class="nc" id="L123">            }</span>
+        }
+        
+
+<span class="nc bnc" id="L127" title="All 2 branches missed.">        String namePattern = name != null ? &quot;%&quot; + name + &quot;%&quot; : null;</span>
+<span class="nc bnc" id="L128" title="All 2 branches missed.">        String emailPattern = email != null ? &quot;%&quot; + email + &quot;%&quot; : null;</span>
+        
+<span class="nc" id="L130">        Page&lt;Merchant&gt; merchantPage = merchantRepository.findByFilters(namePattern, emailPattern, statusEnum, pageable);</span>
+        
+<span class="nc" id="L132">        return MerchantListResponse.builder()</span>
+<span class="nc" id="L133">                .merchants(merchantPage.getContent().stream()</span>
+<span class="nc" id="L134">                        .map(MerchantResponse::fromEntity)</span>
+<span class="nc" id="L135">                        .toList())</span>
+<span class="nc" id="L136">                .page(merchantPage.getNumber())</span>
+<span class="nc" id="L137">                .size(merchantPage.getSize())</span>
+<span class="nc" id="L138">                .totalElements(merchantPage.getTotalElements())</span>
+<span class="nc" id="L139">                .totalPages(merchantPage.getTotalPages())</span>
+<span class="nc" id="L140">                .first(merchantPage.isFirst())</span>
+<span class="nc" id="L141">                .last(merchantPage.isLast())</span>
+<span class="nc" id="L142">                .build();</span>
+    }
+    
+    @Override
+    public Merchant getMerchantEntity(String merchantId) {
+<span class="nc" id="L147">        return merchantRepository.findByMerchantId(merchantId)</span>
+<span class="nc" id="L148">                .orElseThrow(() -&gt; new RuntimeException(&quot;Merchant not found: &quot; + merchantId));</span>
+    }
+    
+    @Override
+    public List&lt;Merchant&gt; getAllActiveMerchants() {
+<span class="nc" id="L153">        return merchantRepository.findByStatus(Merchant.MerchantStatus.ACTIVE);</span>
+    }
+    
+    private User createMerchantUser(CreateMerchantRequest request) {
+
+<span class="fc bfc" id="L158" title="All 2 branches covered.">        if (userRepository.existsByUsername(request.getUsername()) || </span>
+<span class="pc bpc" id="L159" title="1 of 2 branches missed.">            userRepository.existsByEmail(request.getEmail())) {</span>
+<span class="fc" id="L160">            throw new RuntimeException(&quot;Username or email already exists&quot;);</span>
+        }
+        
+
+<span class="fc" id="L164">        Role merchantRole = roleRepository.findByName(Role.RoleName.MERCHANT_USER)</span>
+<span class="fc" id="L165">                .orElseThrow(() -&gt; new RuntimeException(&quot;MERCHANT_USER role not found&quot;));</span>
+        
+
+<span class="fc" id="L168">        User user = User.builder()</span>
+<span class="fc" id="L169">                .username(request.getUsername())</span>
+<span class="fc" id="L170">                .passwordHash(passwordEncoder.encode(request.getPassword()))</span>
+<span class="fc" id="L171">                .email(request.getEmail())</span>
+<span class="fc" id="L172">                .status(User.UserStatus.ACTIVE)</span>
+<span class="fc" id="L173">                .roles(Set.of(merchantRole))</span>
+<span class="fc" id="L174">                .build();</span>
+        
+<span class="fc" id="L176">        return userRepository.save(user);</span>
+    }
+    
+    private String generateUniqueMerchantId() {
+        String merchantId;
+<span class="fc" id="L181">        int attempts = 0;</span>
+<span class="fc" id="L182">        int maxAttempts = 10;</span>
+        
+        do {
+
+<span class="fc" id="L186">            String randomPart = UUID.randomUUID().toString().replace(&quot;-&quot;, &quot;&quot;).substring(0, 8).toUpperCase();</span>
+<span class="fc" id="L187">            merchantId = &quot;MERCH_&quot; + randomPart;</span>
+<span class="fc" id="L188">            attempts++;</span>
+            
+<span class="pc bpc" id="L190" title="1 of 2 branches missed.">            if (attempts &gt;= maxAttempts) {</span>
+<span class="nc" id="L191">                throw new RuntimeException(&quot;Unable to generate unique merchant ID after &quot; + maxAttempts + &quot; attempts&quot;);</span>
+            }
+<span class="pc bpc" id="L193" title="1 of 2 branches missed.">        } while (merchantRepository.existsByMerchantId(merchantId));</span>
+        
+<span class="fc" id="L195">        return merchantId;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.11.202310140853</span></div></body></html>

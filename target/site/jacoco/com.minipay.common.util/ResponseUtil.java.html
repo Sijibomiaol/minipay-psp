@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ResponseUtil.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">minipay-psp</a> &gt; <a href="index.source.html" class="el_package">com.minipay.common.util</a> &gt; <span class="el_source">ResponseUtil.java</span></div><h1>ResponseUtil.java</h1><pre class="source lang-java linenums">package com.minipay.common.util;
+
+import com.minipay.common.api.ApiResponse;
+import org.springframework.data.domain.Page;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+
+import java.util.List;
+
+<span class="nc" id="L10">public class ResponseUtil {</span>
+    
+    public static &lt;T&gt; ResponseEntity&lt;ApiResponse&lt;T&gt;&gt; success(T data) {
+<span class="nc" id="L13">        return ResponseEntity.ok(ApiResponse.success(data));</span>
+    }
+    
+    public static &lt;T&gt; ResponseEntity&lt;ApiResponse&lt;T&gt;&gt; success(T data, String message) {
+<span class="nc" id="L17">        return ResponseEntity.ok(ApiResponse.success(data, message));</span>
+    }
+    
+    public static &lt;T&gt; ResponseEntity&lt;ApiResponse&lt;T&gt;&gt; created(T data) {
+<span class="nc" id="L21">        return ResponseEntity.status(HttpStatus.CREATED)</span>
+<span class="nc" id="L22">                .body(ApiResponse.success(data, &quot;Resource created successfully&quot;));</span>
+    }
+    
+    public static &lt;T&gt; ResponseEntity&lt;ApiResponse&lt;T&gt;&gt; created(T data, String message) {
+<span class="nc" id="L26">        return ResponseEntity.status(HttpStatus.CREATED)</span>
+<span class="nc" id="L27">                .body(ApiResponse.success(data, message));</span>
+    }
+    
+    public static &lt;T&gt; ResponseEntity&lt;ApiResponse&lt;PageResponse&lt;T&gt;&gt;&gt; success(Page&lt;T&gt; page) {
+<span class="nc" id="L31">        PageResponse&lt;T&gt; pageResponse = PageResponse.&lt;T&gt;builder()</span>
+<span class="nc" id="L32">                .content(page.getContent())</span>
+<span class="nc" id="L33">                .page(page.getNumber())</span>
+<span class="nc" id="L34">                .size(page.getSize())</span>
+<span class="nc" id="L35">                .totalElements(page.getTotalElements())</span>
+<span class="nc" id="L36">                .totalPages(page.getTotalPages())</span>
+<span class="nc" id="L37">                .first(page.isFirst())</span>
+<span class="nc" id="L38">                .last(page.isLast())</span>
+<span class="nc" id="L39">                .build();</span>
+        
+<span class="nc" id="L41">        return ResponseEntity.ok(ApiResponse.success(pageResponse, &quot;Data retrieved successfully&quot;));</span>
+    }
+    
+    public static &lt;T&gt; ResponseEntity&lt;ApiResponse&lt;ListResponse&lt;T&gt;&gt;&gt; success(List&lt;T&gt; list) {
+<span class="nc" id="L45">        ListResponse&lt;T&gt; listResponse = ListResponse.&lt;T&gt;builder()</span>
+<span class="nc" id="L46">                .content(list)</span>
+<span class="nc" id="L47">                .count(list.size())</span>
+<span class="nc" id="L48">                .build();</span>
+        
+<span class="nc" id="L50">        return ResponseEntity.ok(ApiResponse.success(listResponse, &quot;Data retrieved successfully&quot;));</span>
+    }
+    
+    public static &lt;T&gt; ResponseEntity&lt;ApiResponse&lt;T&gt;&gt; error(String message) {
+<span class="nc" id="L54">        return ResponseEntity.badRequest().body(ApiResponse.error(message));</span>
+    }
+    
+    public static &lt;T&gt; ResponseEntity&lt;ApiResponse&lt;T&gt;&gt; error(String message, String errorCode) {
+<span class="nc" id="L58">        return ResponseEntity.badRequest().body(ApiResponse.error(message, errorCode));</span>
+    }
+    
+    public static &lt;T&gt; ResponseEntity&lt;ApiResponse&lt;T&gt;&gt; notFound(String message) {
+<span class="nc" id="L62">        return ResponseEntity.status(HttpStatus.NOT_FOUND)</span>
+<span class="nc" id="L63">                .body(ApiResponse.error(message, &quot;NOT_FOUND&quot;));</span>
+    }
+    
+    public static &lt;T&gt; ResponseEntity&lt;ApiResponse&lt;T&gt;&gt; unauthorized(String message) {
+<span class="nc" id="L67">        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)</span>
+<span class="nc" id="L68">                .body(ApiResponse.error(message, &quot;UNAUTHORIZED&quot;));</span>
+    }
+    
+    public static &lt;T&gt; ResponseEntity&lt;ApiResponse&lt;T&gt;&gt; forbidden(String message) {
+<span class="nc" id="L72">        return ResponseEntity.status(HttpStatus.FORBIDDEN)</span>
+<span class="nc" id="L73">                .body(ApiResponse.error(message, &quot;FORBIDDEN&quot;));</span>
+    }
+    
+    public static &lt;T&gt; ResponseEntity&lt;ApiResponse&lt;T&gt;&gt; internalError(String message) {
+<span class="nc" id="L77">        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)</span>
+<span class="nc" id="L78">                .body(ApiResponse.error(message, &quot;INTERNAL_ERROR&quot;));</span>
+    }
+    
+<span class="nc bnc" id="L81" title="All 30 branches missed.">    @lombok.Data</span>
+<span class="nc" id="L82">    @lombok.Builder</span>
+<span class="nc" id="L83">    @lombok.NoArgsConstructor</span>
+<span class="nc" id="L84">    @lombok.AllArgsConstructor</span>
+    public static class PageResponse&lt;T&gt; {
+<span class="nc" id="L86">        private List&lt;T&gt; content;</span>
+<span class="nc" id="L87">        private int page;</span>
+<span class="nc" id="L88">        private int size;</span>
+<span class="nc" id="L89">        private long totalElements;</span>
+<span class="nc" id="L90">        private int totalPages;</span>
+<span class="nc" id="L91">        private boolean first;</span>
+<span class="nc" id="L92">        private boolean last;</span>
+    }
+    
+<span class="nc bnc" id="L95" title="All 16 branches missed.">    @lombok.Data</span>
+<span class="nc" id="L96">    @lombok.Builder</span>
+<span class="nc" id="L97">    @lombok.NoArgsConstructor</span>
+<span class="nc" id="L98">    @lombok.AllArgsConstructor</span>
+    public static class ListResponse&lt;T&gt; {
+<span class="nc" id="L100">        private List&lt;T&gt; content;</span>
+<span class="nc" id="L101">        private int count;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.11.202310140853</span></div></body></html>

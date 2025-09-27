@@ -1,0 +1,207 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>WebhookServiceImpl.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">minipay-psp</a> &gt; <a href="index.source.html" class="el_package">com.minipay.webhooks.service.impl</a> &gt; <span class="el_source">WebhookServiceImpl.java</span></div><h1>WebhookServiceImpl.java</h1><pre class="source lang-java linenums">package com.minipay.webhooks.service.impl;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.minipay.merchants.domain.Merchant;
+import com.minipay.merchants.service.MerchantService;
+import com.minipay.webhooks.api.dto.WebhookDeliveryDto;
+import com.minipay.webhooks.api.dto.WebhookPayload;
+import com.minipay.webhooks.domain.WebhookDelivery;
+import com.minipay.webhooks.repo.WebhookDeliveryRepository;
+import com.minipay.webhooks.service.WebhookService;
+import com.minipay.webhooks.util.HmacSignatureUtil;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.ResponseEntity;
+import org.springframework.scheduling.annotation.Async;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.client.RestTemplate;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+
+@Service
+@RequiredArgsConstructor
+<span class="fc" id="L30">@Slf4j</span>
+public class WebhookServiceImpl implements WebhookService {
+    
+    private final WebhookDeliveryRepository webhookDeliveryRepository;
+    private final MerchantService merchantService;
+    private final HmacSignatureUtil hmacSignatureUtil;
+    private final ObjectMapper objectMapper;
+    private final RestTemplate restTemplate;
+    
+    @Value(&quot;${webhook.max.attempts:3}&quot;)
+    private Integer maxAttempts;
+    
+    @Value(&quot;${webhook.retry.delay.minutes:5}&quot;)
+    private Integer retryDelayMinutes;
+    
+    @Value(&quot;${webhook.timeout.seconds:30}&quot;)
+    private Integer timeoutSeconds;
+    
+    @Override
+    @Transactional
+    public void sendWebhook(String paymentRef, String merchantId, WebhookPayload payload) {
+        try {
+<span class="nc" id="L52">            Merchant merchant = merchantService.getMerchantEntity(merchantId);</span>
+            
+<span class="nc bnc" id="L54" title="All 4 branches missed.">            if (merchant.getCallbackUrl() == null || merchant.getCallbackUrl().trim().isEmpty()) {</span>
+<span class="nc" id="L55">                log.warn(&quot;No callback URL configured for merchant: {}&quot;, merchantId);</span>
+<span class="nc" id="L56">                return;</span>
+            }
+            
+
+<span class="nc" id="L60">            String canonicalJson = hmacSignatureUtil.generateCanonicalJson(payload);</span>
+            
+
+<span class="nc" id="L63">            String signature = hmacSignatureUtil.generateSignature(canonicalJson, merchant.getWebhookSecret());</span>
+            
+
+<span class="nc" id="L66">            WebhookDelivery webhookDelivery = WebhookDelivery.builder()</span>
+<span class="nc" id="L67">                    .paymentRef(paymentRef)</span>
+<span class="nc" id="L68">                    .merchantId(merchantId)</span>
+<span class="nc" id="L69">                    .url(merchant.getCallbackUrl())</span>
+<span class="nc" id="L70">                    .status(WebhookDelivery.WebhookStatus.PENDING)</span>
+<span class="nc" id="L71">                    .attemptCount(0)</span>
+<span class="nc" id="L72">                    .payload(canonicalJson)</span>
+<span class="nc" id="L73">                    .signature(signature)</span>
+<span class="nc" id="L74">                    .nextRetryAt(LocalDateTime.now())</span>
+<span class="nc" id="L75">                    .build();</span>
+            
+<span class="nc" id="L77">            webhookDelivery = webhookDeliveryRepository.save(webhookDelivery);</span>
+            
+
+<span class="nc" id="L80">            sendWebhookAsync(webhookDelivery);</span>
+            
+<span class="nc" id="L82">        } catch (Exception e) {</span>
+<span class="nc" id="L83">            log.error(&quot;Error creating webhook delivery for payment: {}&quot;, paymentRef, e);</span>
+        }
+<span class="nc" id="L85">    }</span>
+    
+    @Async
+    public CompletableFuture&lt;Void&gt; sendWebhookAsync(WebhookDelivery webhookDelivery) {
+        try {
+<span class="nc" id="L90">            sendWebhookRequest(webhookDelivery);</span>
+<span class="nc" id="L91">        } catch (Exception e) {</span>
+<span class="nc" id="L92">            log.error(&quot;Error sending webhook for payment: {}&quot;, webhookDelivery.getPaymentRef(), e);</span>
+        }
+<span class="nc" id="L94">        return CompletableFuture.completedFuture(null);</span>
+    }
+    
+    private void sendWebhookRequest(WebhookDelivery webhookDelivery) {
+        try {
+
+<span class="nc" id="L100">            HttpHeaders headers = new HttpHeaders();</span>
+<span class="nc" id="L101">            headers.setContentType(org.springframework.http.MediaType.APPLICATION_JSON);</span>
+<span class="nc" id="L102">            headers.set(hmacSignatureUtil.getSignatureHeaderName(), webhookDelivery.getSignature());</span>
+            
+
+<span class="nc" id="L105">            HttpEntity&lt;String&gt; entity = new HttpEntity&lt;&gt;(webhookDelivery.getPayload(), headers);</span>
+            
+
+<span class="nc" id="L108">            ResponseEntity&lt;String&gt; response = restTemplate.exchange(</span>
+<span class="nc" id="L109">                    webhookDelivery.getUrl(),</span>
+<span class="nc" id="L110">                    HttpMethod.POST,</span>
+<span class="nc" id="L111">                    entity,</span>
+<span class="nc" id="L112">                    String.class</span>
+            );
+            
+
+<span class="nc bnc" id="L116" title="All 2 branches missed.">            if (response.getStatusCode().is2xxSuccessful()) {</span>
+<span class="nc" id="L117">                webhookDelivery.setStatus(WebhookDelivery.WebhookStatus.DELIVERED);</span>
+<span class="nc" id="L118">                webhookDelivery.setLastError(null);</span>
+<span class="nc" id="L119">                log.info(&quot;Webhook delivered successfully for payment: {}&quot;, webhookDelivery.getPaymentRef());</span>
+<span class="nc" id="L120">            } else {</span>
+<span class="nc" id="L121">                handleWebhookFailure(webhookDelivery, &quot;HTTP &quot; + response.getStatusCode().value());</span>
+            }
+            
+<span class="nc" id="L124">        } catch (Exception e) {</span>
+<span class="nc" id="L125">            handleWebhookFailure(webhookDelivery, e.getMessage());</span>
+        } finally {
+<span class="nc" id="L127">            webhookDelivery.setLastAttemptAt(LocalDateTime.now());</span>
+<span class="nc" id="L128">            webhookDelivery.setAttemptCount(webhookDelivery.getAttemptCount() + 1);</span>
+<span class="nc" id="L129">            webhookDeliveryRepository.save(webhookDelivery);</span>
+        }
+<span class="nc" id="L131">    }</span>
+    
+    private void handleWebhookFailure(WebhookDelivery webhookDelivery, String error) {
+<span class="nc" id="L134">        webhookDelivery.setLastError(error);</span>
+        
+<span class="nc bnc" id="L136" title="All 2 branches missed.">        if (webhookDelivery.getAttemptCount() &gt;= maxAttempts) {</span>
+<span class="nc" id="L137">            webhookDelivery.setStatus(WebhookDelivery.WebhookStatus.FAILED);</span>
+<span class="nc" id="L138">            log.error(&quot;Webhook failed permanently for payment: {} after {} attempts&quot;, </span>
+<span class="nc" id="L139">                    webhookDelivery.getPaymentRef(), webhookDelivery.getAttemptCount());</span>
+<span class="nc" id="L140">        } else {</span>
+<span class="nc" id="L141">            webhookDelivery.setStatus(WebhookDelivery.WebhookStatus.RETRYING);</span>
+<span class="nc" id="L142">            webhookDelivery.setNextRetryAt(LocalDateTime.now().plusMinutes(retryDelayMinutes));</span>
+<span class="nc" id="L143">            log.warn(&quot;Webhook failed for payment: {}, will retry in {} minutes. Error: {}&quot;, </span>
+<span class="nc" id="L144">                    webhookDelivery.getPaymentRef(), retryDelayMinutes, error);</span>
+        }
+<span class="nc" id="L146">    }</span>
+    
+    @Override
+    public List&lt;WebhookDeliveryDto&gt; getWebhookDeliveries(String merchantId) {
+<span class="nc" id="L150">        List&lt;WebhookDelivery&gt; deliveries = webhookDeliveryRepository.findByMerchantId(merchantId);</span>
+<span class="nc" id="L151">        return deliveries.stream()</span>
+<span class="nc" id="L152">                .map(this::mapToDto)</span>
+<span class="nc" id="L153">                .toList();</span>
+    }
+    
+    @Override
+    public WebhookDeliveryDto getWebhookDelivery(String paymentRef) {
+<span class="nc" id="L158">        WebhookDelivery delivery = webhookDeliveryRepository.findByPaymentRef(paymentRef)</span>
+<span class="nc" id="L159">                .orElseThrow(() -&gt; new RuntimeException(&quot;Webhook delivery not found: &quot; + paymentRef));</span>
+<span class="nc" id="L160">        return mapToDto(delivery);</span>
+    }
+    
+    @Override
+    @Transactional
+    public void retryFailedWebhooks() {
+<span class="fc" id="L166">        List&lt;WebhookDelivery&gt; failedDeliveries = webhookDeliveryRepository.findFailedDeliveries(maxAttempts);</span>
+        
+<span class="pc bpc" id="L168" title="1 of 2 branches missed.">        for (WebhookDelivery delivery : failedDeliveries) {</span>
+<span class="nc" id="L169">            delivery.setStatus(WebhookDelivery.WebhookStatus.RETRYING);</span>
+<span class="nc" id="L170">            delivery.setNextRetryAt(LocalDateTime.now());</span>
+<span class="nc" id="L171">            webhookDeliveryRepository.save(delivery);</span>
+            
+<span class="nc" id="L173">            sendWebhookAsync(delivery);</span>
+        }
+        
+<span class="fc" id="L176">        log.info(&quot;Retried {} failed webhook deliveries&quot;, failedDeliveries.size());</span>
+<span class="fc" id="L177">    }</span>
+    
+    @Override
+    @Transactional
+    public void processPendingWebhooks() {
+<span class="fc" id="L182">        List&lt;WebhookDelivery&gt; pendingDeliveries = webhookDeliveryRepository.findPendingDeliveries(LocalDateTime.now());</span>
+        
+<span class="pc bpc" id="L184" title="1 of 2 branches missed.">        for (WebhookDelivery delivery : pendingDeliveries) {</span>
+<span class="nc" id="L185">            sendWebhookAsync(delivery);</span>
+        }
+        
+<span class="fc" id="L188">        log.info(&quot;Processed {} pending webhook deliveries&quot;, pendingDeliveries.size());</span>
+<span class="fc" id="L189">    }</span>
+    
+    private WebhookDeliveryDto mapToDto(WebhookDelivery delivery) {
+<span class="nc" id="L192">        return WebhookDeliveryDto.builder()</span>
+<span class="nc" id="L193">                .id(delivery.getId())</span>
+<span class="nc" id="L194">                .paymentRef(delivery.getPaymentRef())</span>
+<span class="nc" id="L195">                .merchantId(delivery.getMerchantId())</span>
+<span class="nc" id="L196">                .url(delivery.getUrl())</span>
+<span class="nc" id="L197">                .status(delivery.getStatus().name())</span>
+<span class="nc" id="L198">                .attemptCount(delivery.getAttemptCount())</span>
+<span class="nc" id="L199">                .lastError(delivery.getLastError())</span>
+<span class="nc" id="L200">                .lastAttemptAt(delivery.getLastAttemptAt())</span>
+<span class="nc" id="L201">                .nextRetryAt(delivery.getNextRetryAt())</span>
+<span class="nc" id="L202">                .createdAt(delivery.getCreatedAt())</span>
+<span class="nc" id="L203">                .updatedAt(delivery.getUpdatedAt())</span>
+<span class="nc" id="L204">                .build();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.11.202310140853</span></div></body></html>

@@ -1,0 +1,211 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>SettlementServiceImpl.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">minipay-psp</a> &gt; <a href="index.source.html" class="el_package">com.minipay.settlements.service.impl</a> &gt; <span class="el_source">SettlementServiceImpl.java</span></div><h1>SettlementServiceImpl.java</h1><pre class="source lang-java linenums">package com.minipay.settlements.service.impl;
+
+import com.minipay.merchants.domain.Merchant;
+import com.minipay.merchants.service.MerchantService;
+import com.minipay.payments.domain.Payment;
+import com.minipay.payments.repo.PaymentRepository;
+import com.minipay.settlements.api.dto.SettlementBatchResponse;
+import com.minipay.settlements.api.dto.SettlementGenerationRequest;
+import com.minipay.settlements.api.dto.SettlementListResponse;
+import com.minipay.settlements.domain.SettlementBatch;
+import com.minipay.settlements.domain.SettlementItem;
+import com.minipay.settlements.repo.SettlementBatchRepository;
+import com.minipay.settlements.repo.SettlementItemRepository;
+import com.minipay.settlements.service.SettlementService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+
+@Service
+<span class="fc" id="L27">@RequiredArgsConstructor</span>
+public class SettlementServiceImpl implements SettlementService {
+    
+    private final SettlementBatchRepository settlementBatchRepository;
+    private final SettlementItemRepository settlementItemRepository;
+    private final PaymentRepository paymentRepository;
+    private final MerchantService merchantService;
+    
+    @Override
+    @Transactional
+    public SettlementBatchResponse generateSettlement(SettlementGenerationRequest request) {
+<span class="nc" id="L38">        LocalDate fromDate = request.getFrom();</span>
+<span class="nc" id="L39">        LocalDate toDate = request.getTo();</span>
+        
+<span class="nc bnc" id="L41" title="All 2 branches missed.">        if (fromDate.isAfter(toDate)) {</span>
+<span class="nc" id="L42">            throw new RuntimeException(&quot;From date cannot be after to date&quot;);</span>
+        }
+        
+
+<span class="nc" id="L46">        List&lt;Merchant&gt; merchants = getMerchantsToProcess(request.getMerchantId());</span>
+        
+<span class="nc" id="L48">        SettlementBatchResponse response = null;</span>
+        
+<span class="nc bnc" id="L50" title="All 2 branches missed.">        for (Merchant merchant : merchants) {</span>
+
+<span class="nc bnc" id="L52" title="All 2 branches missed.">            if (settlementBatchRepository.existsOverlappingPeriod(merchant.getId(), fromDate, toDate)) {</span>
+<span class="nc" id="L53">                throw new RuntimeException(&quot;Settlement already exists for merchant &quot; + </span>
+<span class="nc" id="L54">                        merchant.getMerchantId() + &quot; in the specified period&quot;);</span>
+            }
+            
+
+<span class="nc" id="L58">            List&lt;Payment&gt; successfulPayments = getSuccessfulPayments(merchant, fromDate, toDate);</span>
+            
+<span class="nc bnc" id="L60" title="All 2 branches missed.">            if (successfulPayments.isEmpty()) {</span>
+<span class="nc" id="L61">                continue; // Skip if no successful payments</span>
+            }
+            
+
+<span class="nc" id="L65">            SettlementBatch settlementBatch = createSettlementBatch(merchant, fromDate, toDate, successfulPayments);</span>
+<span class="nc" id="L66">            settlementBatch = settlementBatchRepository.save(settlementBatch);</span>
+            
+
+<span class="nc" id="L69">            createSettlementItems(settlementBatch, successfulPayments);</span>
+            
+
+<span class="nc bnc" id="L72" title="All 2 branches missed.">            if (response == null) {</span>
+<span class="nc" id="L73">                response = SettlementBatchResponse.fromEntity(settlementBatch);</span>
+            }
+<span class="nc" id="L75">        }</span>
+        
+<span class="nc bnc" id="L77" title="All 2 branches missed.">        if (response == null) {</span>
+<span class="nc" id="L78">            throw new RuntimeException(&quot;No settlements generated for the specified period&quot;);</span>
+        }
+        
+<span class="nc" id="L81">        return response;</span>
+    }
+    
+    @Override
+    public SettlementBatchResponse getSettlement(String settlementRef) {
+<span class="nc" id="L86">        SettlementBatch settlement = settlementBatchRepository.findBySettlementRef(settlementRef)</span>
+<span class="nc" id="L87">                .orElseThrow(() -&gt; new RuntimeException(&quot;Settlement not found: &quot; + settlementRef));</span>
+<span class="nc" id="L88">        return SettlementBatchResponse.fromEntity(settlement);</span>
+    }
+    
+    @Override
+    public SettlementListResponse getSettlements(String merchantId, String status, 
+                                               LocalDate startDate, LocalDate endDate, Pageable pageable) {
+<span class="nc" id="L94">        SettlementBatch.SettlementStatus statusEnum = null;</span>
+<span class="nc bnc" id="L95" title="All 4 branches missed.">        if (status != null &amp;&amp; !status.trim().isEmpty()) {</span>
+            try {
+<span class="nc" id="L97">                statusEnum = SettlementBatch.SettlementStatus.valueOf(status.toUpperCase());</span>
+<span class="nc" id="L98">            } catch (IllegalArgumentException e) {</span>
+<span class="nc" id="L99">                throw new RuntimeException(&quot;Invalid status: &quot; + status);</span>
+<span class="nc" id="L100">            }</span>
+        }
+        
+<span class="nc" id="L103">        Page&lt;SettlementBatch&gt; settlementPage = settlementBatchRepository.findByFilters(</span>
+                merchantId, statusEnum, startDate, endDate, pageable);
+        
+<span class="nc" id="L106">        return SettlementListResponse.builder()</span>
+<span class="nc" id="L107">                .settlements(settlementPage.getContent().stream()</span>
+<span class="nc" id="L108">                        .map(SettlementBatchResponse::fromEntity)</span>
+<span class="nc" id="L109">                        .toList())</span>
+<span class="nc" id="L110">                .page(settlementPage.getNumber())</span>
+<span class="nc" id="L111">                .size(settlementPage.getSize())</span>
+<span class="nc" id="L112">                .totalElements(settlementPage.getTotalElements())</span>
+<span class="nc" id="L113">                .totalPages(settlementPage.getTotalPages())</span>
+<span class="nc" id="L114">                .first(settlementPage.isFirst())</span>
+<span class="nc" id="L115">                .last(settlementPage.isLast())</span>
+<span class="nc" id="L116">                .build();</span>
+    }
+    
+
+    
+    private List&lt;Merchant&gt; getMerchantsToProcess(String merchantId) {
+<span class="nc bnc" id="L122" title="All 4 branches missed.">        if (merchantId != null &amp;&amp; !merchantId.trim().isEmpty()) {</span>
+<span class="nc" id="L123">            return List.of(merchantService.getMerchantEntity(merchantId));</span>
+        }
+        
+
+<span class="nc" id="L127">        return merchantService.getAllActiveMerchants();</span>
+    }
+    
+    private List&lt;Payment&gt; getSuccessfulPayments(Merchant merchant, LocalDate fromDate, LocalDate toDate) {
+<span class="nc" id="L131">        LocalDateTime startDateTime = fromDate.atStartOfDay();</span>
+<span class="nc" id="L132">        LocalDateTime endDateTime = toDate.atTime(23, 59, 59);</span>
+        
+<span class="nc" id="L134">        return paymentRepository.findByMerchantAndStatusAndDateRange(</span>
+<span class="nc" id="L135">                merchant.getMerchantId(),</span>
+                Payment.PaymentStatus.SUCCESS,
+                startDateTime,
+                endDateTime
+        );
+    }
+    
+    private SettlementBatch createSettlementBatch(Merchant merchant, LocalDate fromDate, LocalDate toDate, 
+                                                List&lt;Payment&gt; payments) {
+
+<span class="nc" id="L145">        int count = payments.size();</span>
+<span class="nc" id="L146">        BigDecimal transactionAmount = payments.stream()</span>
+<span class="nc" id="L147">                .map(Payment::getAmount)</span>
+<span class="nc" id="L148">                .reduce(BigDecimal.ZERO, BigDecimal::add);</span>
+        
+<span class="nc" id="L150">        BigDecimal msc = payments.stream()</span>
+<span class="nc bnc" id="L151" title="All 2 branches missed.">                .map(p -&gt; p.getMsc() != null ? p.getMsc() : BigDecimal.ZERO)</span>
+<span class="nc" id="L152">                .reduce(BigDecimal.ZERO, BigDecimal::add);</span>
+        
+<span class="nc" id="L154">        BigDecimal vatAmount = payments.stream()</span>
+<span class="nc bnc" id="L155" title="All 2 branches missed.">                .map(p -&gt; p.getVatAmount() != null ? p.getVatAmount() : BigDecimal.ZERO)</span>
+<span class="nc" id="L156">                .reduce(BigDecimal.ZERO, BigDecimal::add);</span>
+        
+<span class="nc" id="L158">        BigDecimal processorFee = payments.stream()</span>
+<span class="nc bnc" id="L159" title="All 2 branches missed.">                .map(p -&gt; p.getProcessorFee() != null ? p.getProcessorFee() : BigDecimal.ZERO)</span>
+<span class="nc" id="L160">                .reduce(BigDecimal.ZERO, BigDecimal::add);</span>
+        
+<span class="nc" id="L162">        BigDecimal processorVat = payments.stream()</span>
+<span class="nc bnc" id="L163" title="All 2 branches missed.">                .map(p -&gt; p.getProcessorVat() != null ? p.getProcessorVat() : BigDecimal.ZERO)</span>
+<span class="nc" id="L164">                .reduce(BigDecimal.ZERO, BigDecimal::add);</span>
+        
+<span class="nc" id="L166">        BigDecimal payableVat = payments.stream()</span>
+<span class="nc bnc" id="L167" title="All 2 branches missed.">                .map(p -&gt; p.getPayableVat() != null ? p.getPayableVat() : BigDecimal.ZERO)</span>
+<span class="nc" id="L168">                .reduce(BigDecimal.ZERO, BigDecimal::add);</span>
+        
+<span class="nc" id="L170">        BigDecimal amountPayable = payments.stream()</span>
+<span class="nc bnc" id="L171" title="All 2 branches missed.">                .map(p -&gt; p.getAmountPayable() != null ? p.getAmountPayable() : BigDecimal.ZERO)</span>
+<span class="nc" id="L172">                .reduce(BigDecimal.ZERO, BigDecimal::add);</span>
+        
+
+<span class="nc" id="L175">        BigDecimal income = msc.subtract(processorFee);</span>
+        
+<span class="nc" id="L177">        return SettlementBatch.builder()</span>
+<span class="nc" id="L178">                .merchant(merchant)</span>
+<span class="nc" id="L179">                .periodStart(fromDate)</span>
+<span class="nc" id="L180">                .periodEnd(toDate)</span>
+<span class="nc" id="L181">                .count(count)</span>
+<span class="nc" id="L182">                .transactionAmount(transactionAmount)</span>
+<span class="nc" id="L183">                .msc(msc)</span>
+<span class="nc" id="L184">                .vatAmount(vatAmount)</span>
+<span class="nc" id="L185">                .processorFee(processorFee)</span>
+<span class="nc" id="L186">                .processorVat(processorVat)</span>
+<span class="nc" id="L187">                .income(income)</span>
+<span class="nc" id="L188">                .payableVat(payableVat)</span>
+<span class="nc" id="L189">                .amountPayable(amountPayable)</span>
+<span class="nc" id="L190">                .status(SettlementBatch.SettlementStatus.PENDING)</span>
+<span class="nc" id="L191">                .build();</span>
+    }
+    
+    private void createSettlementItems(SettlementBatch settlementBatch, List&lt;Payment&gt; payments) {
+<span class="nc" id="L195">        List&lt;SettlementItem&gt; items = payments.stream()</span>
+<span class="nc" id="L196">                .map(payment -&gt; SettlementItem.builder()</span>
+<span class="nc" id="L197">                        .batch(settlementBatch)</span>
+<span class="nc" id="L198">                        .payment(payment)</span>
+<span class="nc" id="L199">                        .amount(payment.getAmount())</span>
+<span class="nc" id="L200">                        .msc(payment.getMsc())</span>
+<span class="nc" id="L201">                        .vatAmount(payment.getVatAmount())</span>
+<span class="nc" id="L202">                        .processorFee(payment.getProcessorFee())</span>
+<span class="nc" id="L203">                        .processorVat(payment.getProcessorVat())</span>
+<span class="nc" id="L204">                        .amountPayable(payment.getAmountPayable())</span>
+<span class="nc" id="L205">                        .build())</span>
+<span class="nc" id="L206">                .toList();</span>
+        
+<span class="nc" id="L208">        settlementItemRepository.saveAll(items);</span>
+<span class="nc" id="L209">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.11.202310140853</span></div></body></html>

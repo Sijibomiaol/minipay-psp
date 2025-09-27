@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ApiResponse.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">minipay-psp</a> &gt; <a href="index.source.html" class="el_package">com.minipay.common.api</a> &gt; <span class="el_source">ApiResponse.java</span></div><h1>ApiResponse.java</h1><pre class="source lang-java linenums">package com.minipay.common.api;
+
+import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+<span class="nc bnc" id="L13" title="All 66 branches missed.">@Data</span>
+<span class="pc" id="L14">@Builder</span>
+<span class="nc" id="L15">@NoArgsConstructor</span>
+<span class="fc" id="L16">@AllArgsConstructor</span>
+@JsonInclude(JsonInclude.Include.NON_NULL)
+public class ApiResponse&lt;T&gt; {
+    
+<span class="fc" id="L20">    private boolean success;</span>
+<span class="fc" id="L21">    private String message;</span>
+<span class="fc" id="L22">    private T data;</span>
+<span class="fc" id="L23">    private String errorCode;</span>
+<span class="fc" id="L24">    private List&lt;ValidationError&gt; errors;</span>
+    
+    @JsonFormat(pattern = &quot;yyyy-MM-dd'T'HH:mm:ss'Z'&quot;)
+<span class="fc" id="L27">    private LocalDateTime timestamp;</span>
+    
+<span class="fc" id="L29">    private String path;</span>
+<span class="fc" id="L30">    private Integer status;</span>
+    
+
+    public static &lt;T&gt; ApiResponse&lt;T&gt; success(T data) {
+<span class="nc" id="L34">        return ApiResponse.&lt;T&gt;builder()</span>
+<span class="nc" id="L35">                .success(true)</span>
+<span class="nc" id="L36">                .data(data)</span>
+<span class="nc" id="L37">                .timestamp(LocalDateTime.now())</span>
+<span class="nc" id="L38">                .build();</span>
+    }
+    
+    public static &lt;T&gt; ApiResponse&lt;T&gt; success(T data, String message) {
+<span class="fc" id="L42">        return ApiResponse.&lt;T&gt;builder()</span>
+<span class="fc" id="L43">                .success(true)</span>
+<span class="fc" id="L44">                .message(message)</span>
+<span class="fc" id="L45">                .data(data)</span>
+<span class="fc" id="L46">                .timestamp(LocalDateTime.now())</span>
+<span class="fc" id="L47">                .build();</span>
+    }
+    
+    public static &lt;T&gt; ApiResponse&lt;T&gt; success(String message) {
+<span class="nc" id="L51">        return ApiResponse.&lt;T&gt;builder()</span>
+<span class="nc" id="L52">                .success(true)</span>
+<span class="nc" id="L53">                .message(message)</span>
+<span class="nc" id="L54">                .timestamp(LocalDateTime.now())</span>
+<span class="nc" id="L55">                .build();</span>
+    }
+    
+
+    public static &lt;T&gt; ApiResponse&lt;T&gt; error(String message) {
+<span class="nc" id="L60">        return ApiResponse.&lt;T&gt;builder()</span>
+<span class="nc" id="L61">                .success(false)</span>
+<span class="nc" id="L62">                .message(message)</span>
+<span class="nc" id="L63">                .timestamp(LocalDateTime.now())</span>
+<span class="nc" id="L64">                .build();</span>
+    }
+    
+    public static &lt;T&gt; ApiResponse&lt;T&gt; error(String message, String errorCode) {
+<span class="nc" id="L68">        return ApiResponse.&lt;T&gt;builder()</span>
+<span class="nc" id="L69">                .success(false)</span>
+<span class="nc" id="L70">                .message(message)</span>
+<span class="nc" id="L71">                .errorCode(errorCode)</span>
+<span class="nc" id="L72">                .timestamp(LocalDateTime.now())</span>
+<span class="nc" id="L73">                .build();</span>
+    }
+    
+    public static &lt;T&gt; ApiResponse&lt;T&gt; error(String message, String errorCode, List&lt;ValidationError&gt; errors) {
+<span class="nc" id="L77">        return ApiResponse.&lt;T&gt;builder()</span>
+<span class="nc" id="L78">                .success(false)</span>
+<span class="nc" id="L79">                .message(message)</span>
+<span class="nc" id="L80">                .errorCode(errorCode)</span>
+<span class="nc" id="L81">                .errors(errors)</span>
+<span class="nc" id="L82">                .timestamp(LocalDateTime.now())</span>
+<span class="nc" id="L83">                .build();</span>
+    }
+    
+    public static &lt;T&gt; ApiResponse&lt;T&gt; error(String message, String errorCode, String path, Integer status) {
+<span class="fc" id="L87">        return ApiResponse.&lt;T&gt;builder()</span>
+<span class="fc" id="L88">                .success(false)</span>
+<span class="fc" id="L89">                .message(message)</span>
+<span class="fc" id="L90">                .errorCode(errorCode)</span>
+<span class="fc" id="L91">                .path(path)</span>
+<span class="fc" id="L92">                .status(status)</span>
+<span class="fc" id="L93">                .timestamp(LocalDateTime.now())</span>
+<span class="fc" id="L94">                .build();</span>
+    }
+    
+<span class="nc bnc" id="L97" title="All 30 branches missed.">    @Data</span>
+<span class="nc" id="L98">    @Builder</span>
+<span class="nc" id="L99">    @NoArgsConstructor</span>
+<span class="nc" id="L100">    @AllArgsConstructor</span>
+    public static class ValidationError {
+<span class="nc" id="L102">        private String field;</span>
+<span class="nc" id="L103">        private String message;</span>
+<span class="nc" id="L104">        private Object rejectedValue;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.11.202310140853</span></div></body></html>

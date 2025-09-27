@@ -1,0 +1,7 @@
+/Users/mac/minipay-psp/src/test/java/com/minipay/merchants/MerchantControllerTest.java
+/Users/mac/minipay-psp/src/test/java/com/minipay/auth/AuthControllerTest.java
+/Users/mac/minipay-psp/src/test/java/com/minipay/merchants/api/dto/CreateMerchantRequestTest.java
+/Users/mac/minipay-psp/src/test/java/com/minipay/auth/util/JwtUtilTest.java
+/Users/mac/minipay-psp/src/test/java/com/minipay/payments/service/FeeCalculationServiceTest.java
+/Users/mac/minipay-psp/src/test/java/com/minipay/merchants/service/MerchantServiceTest.java
+/Users/mac/minipay-psp/src/test/java/com/minipay/webhooks/util/HmacSignatureUtilTest.java

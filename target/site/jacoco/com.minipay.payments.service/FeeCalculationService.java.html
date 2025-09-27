@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>FeeCalculationService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">minipay-psp</a> &gt; <a href="index.source.html" class="el_package">com.minipay.payments.service</a> &gt; <span class="el_source">FeeCalculationService.java</span></div><h1>FeeCalculationService.java</h1><pre class="source lang-java linenums">package com.minipay.payments.service;
+
+import com.minipay.merchants.domain.ChargeSetting;
+import com.minipay.payments.domain.Payment;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+
+@Service
+<span class="fc" id="L12">@RequiredArgsConstructor</span>
+public class FeeCalculationService {
+    
+    private static final int SCALE = 2;
+<span class="fc" id="L16">    private static final RoundingMode ROUNDING_MODE = RoundingMode.HALF_UP;</span>
+    
+    public PaymentFeeCalculation calculateFees(Payment payment, ChargeSetting chargeSetting) {
+<span class="fc" id="L19">        BigDecimal amount = payment.getAmount();</span>
+        
+
+<span class="fc" id="L22">        BigDecimal msc = calculateMSC(amount, chargeSetting);</span>
+        
+
+<span class="fc" id="L25">        BigDecimal vatAmount = calculateVAT(msc, chargeSetting.getVatRate());</span>
+        
+
+<span class="fc" id="L28">        BigDecimal processorFee = calculateProcessorFee(amount, chargeSetting);</span>
+        
+
+<span class="fc" id="L31">        BigDecimal processorVat = calculateVAT(processorFee, chargeSetting.getVatRate());</span>
+        
+
+<span class="fc" id="L34">        BigDecimal payableVat = vatAmount.subtract(processorVat);</span>
+        
+
+<span class="fc" id="L37">        BigDecimal amountPayable = amount</span>
+<span class="fc" id="L38">                .subtract(msc)</span>
+<span class="fc" id="L39">                .subtract(vatAmount)</span>
+<span class="fc" id="L40">                .subtract(processorFee)</span>
+<span class="fc" id="L41">                .subtract(processorVat);</span>
+        
+<span class="fc" id="L43">        return PaymentFeeCalculation.builder()</span>
+<span class="fc" id="L44">                .msc(msc)</span>
+<span class="fc" id="L45">                .vatAmount(vatAmount)</span>
+<span class="fc" id="L46">                .processorFee(processorFee)</span>
+<span class="fc" id="L47">                .processorVat(processorVat)</span>
+<span class="fc" id="L48">                .payableVat(payableVat)</span>
+<span class="fc" id="L49">                .amountPayable(amountPayable)</span>
+<span class="fc" id="L50">                .build();</span>
+    }
+    
+    private BigDecimal calculateMSC(BigDecimal amount, ChargeSetting chargeSetting) {
+<span class="fc bfc" id="L54" title="All 2 branches covered.">        if (Boolean.TRUE.equals(chargeSetting.getUseFixedMSC())) {</span>
+<span class="pc bpc" id="L55" title="1 of 2 branches missed.">            return chargeSetting.getFixedFee() != null ? chargeSetting.getFixedFee() : BigDecimal.ZERO;</span>
+        }
+        
+<span class="pc bpc" id="L58" title="1 of 2 branches missed.">        BigDecimal percentageFee = chargeSetting.getPercentageFee() != null ? </span>
+<span class="pc" id="L59">                chargeSetting.getPercentageFee() : BigDecimal.ZERO;</span>
+<span class="pc bpc" id="L60" title="1 of 2 branches missed.">        BigDecimal fixedFee = chargeSetting.getFixedFee() != null ? </span>
+<span class="pc" id="L61">                chargeSetting.getFixedFee() : BigDecimal.ZERO;</span>
+<span class="fc" id="L62">        BigDecimal mscCap = chargeSetting.getMscCap();</span>
+        
+
+<span class="fc" id="L65">        BigDecimal percentageMSC = amount.multiply(percentageFee).divide(new BigDecimal(&quot;100&quot;), SCALE, ROUNDING_MODE);</span>
+        
+
+<span class="pc bpc" id="L68" title="1 of 4 branches missed.">        if (mscCap != null &amp;&amp; percentageMSC.compareTo(mscCap) &gt; 0) {</span>
+<span class="fc" id="L69">            percentageMSC = mscCap;</span>
+        }
+        
+
+<span class="fc" id="L73">        return percentageMSC.add(fixedFee).setScale(SCALE, ROUNDING_MODE);</span>
+    }
+    
+    private BigDecimal calculateProcessorFee(BigDecimal amount, ChargeSetting chargeSetting) {
+<span class="pc bpc" id="L77" title="1 of 2 branches missed.">        BigDecimal providerRate = chargeSetting.getPlatformProviderRate() != null ? </span>
+<span class="pc" id="L78">                chargeSetting.getPlatformProviderRate() : BigDecimal.ZERO;</span>
+<span class="fc" id="L79">        BigDecimal providerCap = chargeSetting.getPlatformProviderCap();</span>
+        
+
+<span class="fc" id="L82">        BigDecimal processorFee = amount.multiply(providerRate).divide(new BigDecimal(&quot;100&quot;), SCALE, ROUNDING_MODE);</span>
+        
+
+<span class="pc bpc" id="L85" title="1 of 4 branches missed.">        if (providerCap != null &amp;&amp; processorFee.compareTo(providerCap) &gt; 0) {</span>
+<span class="fc" id="L86">            processorFee = providerCap;</span>
+        }
+        
+<span class="fc" id="L89">        return processorFee.setScale(SCALE, ROUNDING_MODE);</span>
+    }
+    
+    private BigDecimal calculateVAT(BigDecimal amount, BigDecimal vatRate) {
+<span class="pc bpc" id="L93" title="1 of 4 branches missed.">        if (vatRate == null || vatRate.compareTo(BigDecimal.ZERO) == 0) {</span>
+<span class="fc" id="L94">            return BigDecimal.ZERO;</span>
+        }
+        
+<span class="fc" id="L97">        return amount.multiply(vatRate).divide(new BigDecimal(&quot;100&quot;), SCALE, ROUNDING_MODE);</span>
+    }
+    
+<span class="pc" id="L100">    @lombok.Builder</span>
+<span class="nc bnc" id="L101" title="All 54 branches missed.">    @lombok.Data</span>
+    public static class PaymentFeeCalculation {
+<span class="fc" id="L103">        private BigDecimal msc;</span>
+<span class="fc" id="L104">        private BigDecimal vatAmount;</span>
+<span class="fc" id="L105">        private BigDecimal processorFee;</span>
+<span class="fc" id="L106">        private BigDecimal processorVat;</span>
+<span class="fc" id="L107">        private BigDecimal payableVat;</span>
+<span class="fc" id="L108">        private BigDecimal amountPayable;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.11.202310140853</span></div></body></html>

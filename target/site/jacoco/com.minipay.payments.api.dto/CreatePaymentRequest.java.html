@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CreatePaymentRequest.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">minipay-psp</a> &gt; <a href="index.source.html" class="el_package">com.minipay.payments.api.dto</a> &gt; <span class="el_source">CreatePaymentRequest.java</span></div><h1>CreatePaymentRequest.java</h1><pre class="source lang-java linenums">package com.minipay.payments.api.dto;
+
+import com.minipay.payments.domain.Payment;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+import lombok.Data;
+
+import java.math.BigDecimal;
+
+<span class="nc bnc" id="L12" title="All 62 branches missed.">@Data</span>
+public class CreatePaymentRequest {
+    
+    @NotBlank(message = &quot;Order ID is required&quot;)
+    @Size(max = 255, message = &quot;Order ID must not exceed 255 characters&quot;)
+<span class="nc" id="L17">    private String orderId;</span>
+    
+    @NotNull(message = &quot;Amount is required&quot;)
+    @DecimalMin(value = &quot;0.01&quot;, message = &quot;Amount must be greater than 0&quot;)
+<span class="nc" id="L21">    private BigDecimal amount;</span>
+    
+    @NotBlank(message = &quot;Currency is required&quot;)
+    @Size(min = 3, max = 3, message = &quot;Currency must be 3 characters&quot;)
+<span class="nc" id="L25">    private String currency;</span>
+    
+    @NotBlank(message = &quot;Customer ID is required&quot;)
+    @Size(max = 255, message = &quot;Customer ID must not exceed 255 characters&quot;)
+<span class="nc" id="L29">    private String customerId;</span>
+    
+    @NotNull(message = &quot;Channel is required&quot;)
+<span class="nc" id="L32">    private Payment.PaymentChannel channel;</span>
+    
+    @NotBlank(message = &quot;Reference number is required&quot;)
+    @Size(max = 255, message = &quot;Reference number must not exceed 255 characters&quot;)
+<span class="nc" id="L36">    private String referenceNumber;</span>
+    
+<span class="nc" id="L38">    private String callbackUrl;</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.11.202310140853</span></div></body></html>

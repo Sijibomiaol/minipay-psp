@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ChargeSettingsServiceImpl.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">minipay-psp</a> &gt; <a href="index.source.html" class="el_package">com.minipay.merchants.service.impl</a> &gt; <span class="el_source">ChargeSettingsServiceImpl.java</span></div><h1>ChargeSettingsServiceImpl.java</h1><pre class="source lang-java linenums">package com.minipay.merchants.service.impl;
+
+import com.minipay.audit.service.AuditService;
+import com.minipay.auth.repository.UserRepository;
+import com.minipay.merchants.api.dto.ChargeSettingsRequest;
+import com.minipay.merchants.api.dto.ChargeSettingsResponse;
+import com.minipay.merchants.domain.ChargeSetting;
+import com.minipay.merchants.domain.Merchant;
+import com.minipay.merchants.repo.ChargeSettingRepository;
+import com.minipay.merchants.service.ChargeSettingsService;
+import com.minipay.merchants.service.MerchantService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+<span class="fc" id="L17">@RequiredArgsConstructor</span>
+public class ChargeSettingsServiceImpl implements ChargeSettingsService {
+    
+    private final ChargeSettingRepository chargeSettingRepository;
+    private final MerchantService merchantService;
+    private final AuditService auditService;
+    private final UserRepository userRepository;
+    
+    @Override
+    @Transactional
+    public ChargeSettingsResponse updateChargeSettings(String merchantId, ChargeSettingsRequest request) {
+<span class="nc" id="L28">        Merchant merchant = merchantService.getMerchantEntity(merchantId);</span>
+        
+<span class="nc" id="L30">        ChargeSetting chargeSetting = chargeSettingRepository.findByMerchant(merchant)</span>
+<span class="nc" id="L31">                .orElse(ChargeSetting.builder().merchant(merchant).build());</span>
+        
+
+<span class="nc" id="L34">        ChargeSettingsRequest oldValues = null;</span>
+<span class="nc bnc" id="L35" title="All 2 branches missed.">        if (chargeSetting.getId() != null) {</span>
+<span class="nc" id="L36">            oldValues = ChargeSettingsRequest.builder()</span>
+<span class="nc" id="L37">                    .percentageFee(chargeSetting.getPercentageFee())</span>
+<span class="nc" id="L38">                    .fixedFee(chargeSetting.getFixedFee())</span>
+<span class="nc" id="L39">                    .useFixedMSC(chargeSetting.getUseFixedMSC())</span>
+<span class="nc" id="L40">                    .mscCap(chargeSetting.getMscCap())</span>
+<span class="nc" id="L41">                    .vatRate(chargeSetting.getVatRate())</span>
+<span class="nc" id="L42">                    .platformProviderRate(chargeSetting.getPlatformProviderRate())</span>
+<span class="nc" id="L43">                    .platformProviderCap(chargeSetting.getPlatformProviderCap())</span>
+<span class="nc" id="L44">                    .build();</span>
+        }
+        
+
+<span class="nc" id="L48">        chargeSetting.setPercentageFee(request.getPercentageFee());</span>
+<span class="nc" id="L49">        chargeSetting.setFixedFee(request.getFixedFee());</span>
+<span class="nc" id="L50">        chargeSetting.setUseFixedMSC(request.getUseFixedMSC());</span>
+<span class="nc" id="L51">        chargeSetting.setMscCap(request.getMscCap());</span>
+<span class="nc" id="L52">        chargeSetting.setVatRate(request.getVatRate());</span>
+<span class="nc" id="L53">        chargeSetting.setPlatformProviderRate(request.getPlatformProviderRate());</span>
+<span class="nc" id="L54">        chargeSetting.setPlatformProviderCap(request.getPlatformProviderCap());</span>
+        
+<span class="nc" id="L56">        chargeSetting = chargeSettingRepository.save(chargeSetting);</span>
+        
+
+<span class="nc" id="L59">        String username = userRepository.findById(merchant.getUserId())</span>
+<span class="nc" id="L60">                .map(user -&gt; user.getUsername())</span>
+<span class="nc" id="L61">                .orElse(&quot;UNKNOWN&quot;);</span>
+        
+
+<span class="nc" id="L64">        auditService.logAction(&quot;CHARGE_SETTING&quot;, merchantId, </span>
+                com.minipay.audit.domain.AuditLog.ActionType.UPDATE, 
+<span class="nc" id="L66">                merchant.getUserId(), username, oldValues, request, null, null);</span>
+        
+<span class="nc" id="L68">        return ChargeSettingsResponse.fromEntity(chargeSetting);</span>
+    }
+    
+    @Override
+    public ChargeSettingsResponse getChargeSettings(String merchantId) {
+<span class="nc" id="L73">        Merchant merchant = merchantService.getMerchantEntity(merchantId);</span>
+        
+<span class="nc" id="L75">        ChargeSetting chargeSetting = chargeSettingRepository.findByMerchant(merchant)</span>
+<span class="nc" id="L76">                .orElseThrow(() -&gt; new RuntimeException(&quot;Charge settings not found for merchant: &quot; + merchantId));</span>
+        
+<span class="nc" id="L78">        return ChargeSettingsResponse.fromEntity(chargeSetting);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.11.202310140853</span></div></body></html>

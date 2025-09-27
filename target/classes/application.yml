@@ -1,0 +1,87 @@
+spring:
+  application:
+    name: minipay-psp
+  
+  profiles:
+    active: dev
+  
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/minipay}
+    username: ${DB_USER:postgres}
+    password: ${DB_PASS:Alade@95}
+    driver-class-name: org.postgresql.Driver
+  
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        format_sql: true
+        jdbc:
+          time_zone: UTC
+  
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+    validate-on-migrate: true
+  
+  security:
+    user:
+      name: admin
+      password: admin123
+      roles: ADMIN
+
+server:
+  port: 8080
+  servlet:
+    context-path: /
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: when-authorized
+
+logging:
+  level:
+    com.minipay: DEBUG
+    org.springframework.security: DEBUG
+    org.hibernate.SQL: DEBUG
+    org.hibernate.type.descriptor.sql.BasicBinder: TRACE
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} - %msg%n"
+    file: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+
+minipay:
+  jwt:
+    secret: ${JWT_SECRET:mySecretKeyForJWTTokenGenerationAndValidationMustBeAtLeast256BitsLong}
+    access-token-ttl: ${JWT_TTL_MIN:1800000}  # 30 minutes in milliseconds
+    refresh-token-ttl: ${JWT_REFRESH_TTL_H:86400000}  # 24 hours in milliseconds
+  
+  webhook:
+    max:
+      attempts: 3
+    retry:
+      delay:
+        minutes: 5
+    timeout:
+      seconds: 30
+  
+  settlement:
+    cron: "0 0 2 * * ?" # Daily at 2 AM 
+    timezone: UTC
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    operationsSorter: method
+    tagsSorter: alpha
+    tryItOutEnabled: true
